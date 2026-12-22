@@ -1,0 +1,20 @@
+{"harness": "2.0", "platform": "android", 
+  "name": "Orb Timer",
+  "prompt": "A home screen widget to cut down a habit, called Orb. About 20 a day now, lower it until zero. Wake 8 am, sleep 1 to 2 am. Big live timer since the last one, a bar that fills towards a target gap and changes colour when reached, a +1 button that restarts the timer, undo that restores it, one line of feedback: today against usual by now. Bigger size adds the last 7 days against the start. Days 1 to 3 only learn the usual gap, then the target is a bit longer and grows when it is mostly met, holds when not. Sleep does not count towards the gap.",
+  "look": {
+    "level": 3,
+    "style": "Orb on a lane",
+    "move": "lane",
+    "idea": "How long since the last orb, and the goal",
+    "hero": "Live time since the last orb",
+    "archetype": "level",
+    "palette": "deep green ground, yellow lane and +1, sky blue when the goal is met",
+    "type": "default, time bold"
+  },
+  "hosts": [],
+  "connector": null,
+  "updates": [
+    {"kind": "clock", "origin": "asked", "words": "Big live timer", "every": "second"},
+    {"kind": "clock", "origin": "inferred", "every": 60}
+  ]
+}

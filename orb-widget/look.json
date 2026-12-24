@@ -1,0 +1,16 @@
+{
+  "level": 3,
+  "use": "personal",
+  "core": "live time since the last orb; the target gap and progress to it; +1 button; undo; today's count against the usual by now; last 7 days against the start",
+  "asked": "none",
+  "theme": null,
+  "manner": null,
+  "play": false,
+  "build": "tea",
+  "ideas": [
+    {"name": "Orb on a lane", "body": "level: big ticking time, under it a thick lane, a round orb rolls along it to the target mark", "move": "lane", "holds": "orb position is time passed of the target gap", "own": false, "ground": "#1F3FA8 #17318A #FFC24B, twin #14235C #22357A #FFC24B", "rows": "15 semibold value, soft label", "fit": 5, "calm": false},
+    {"name": "Orb ring", "body": "level: the time stands in a ring that closes as the gap runs", "move": "symbol", "holds": "ring sweep is time passed of the target gap", "own": false, "ground": "#0F5E57 #0B4A45 #FFD166, twin #0B3734 #165049 #FFD166", "rows": "15 semibold value, soft label", "fit": 4, "calm": false},
+    {"name": "Day of orbs", "body": "count: ticking time, then the day's orbs as dots, one for each of the usual count", "move": "dots", "holds": "filled dots are today's count, the row is the usual count", "own": false, "ground": "#5B2A86 #47206B #FFB86B, twin #32184B #4A2A69 #FFB86B", "rows": "15 semibold value, soft label", "fit": 3, "calm": false},
+    {"name": "Time and bar", "body": "level: type alone, big ticking time and 1 box with a plain bar", "move": "bars", "holds": "bar is time passed of the target gap", "own": false, "ground": "#F3F5FA #E2E7F2 #2448C8, twin #131826 #232B40 #9DB4FF", "rows": "15 semibold value, soft label", "fit": 4, "calm": true}
+  ]
+}

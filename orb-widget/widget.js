@@ -34,8 +34,28 @@ const goalAt = (last, gap) => { // when the gap is reached. Hours asleep do not 
 const tapsOf = (s, day) => s.log[day] ?? [];
 const earn = (s, gold) => { s.jar += gold; s.earned += gold; };
 const remember = (s, step) => { s.short = 0; s.undo = [...s.undo, step].slice(-10); };
+// Orbs that gold is counted from: your number, or the learned start if that is higher. A first day that began late counts its share.
+const baseOf = (s, day) => {
+  const full = Math.max(PER_DAY, Math.round(s.start ?? 0)), first = tapsOf(s, day)[0];
+  return s.from !== null && day < s.from && first !== undefined ? Math.round(full * Math.min(1, Math.max(0, (REST - first) / AWAKE))) : full;
+};
+const payDays = (s, from, to) => { // days that are over. One with no orb is asked about first: clean, or not logged?
+  for (let d = from; d <= to; d++) {
+    const n = tapsOf(s, d).length;
+    if (n) earn(s, Math.max(0, baseOf(s, d) - n) * SAVED);
+    else if (!s.asks.includes(d) && !s.missed.includes(d)) s.asks = [...s.asks, d];
+  }
+};
 const settle = (s, now) => { // once a day: learn the start, then let the goal grow
-  const today = clock(now).day, learned = s.start !== null;
+  const today = clock(now).day;
+  if (!s.back) { // once: the first days, which an older version did not pay
+    s.back = true;
+    const logged = Object.keys(s.log).map(Number).filter(d => tapsOf(s, d).length).sort((a, b) => a - b);
+    const end = s.start === null ? today - 1 : Math.min(today - 1, logged.filter(d => d >= s.from)[2] ?? 0);
+    if (logged.length) payDays(s, logged[0], end);
+    if (s.start === null || s.paid === null) s.paid = today - 1;
+    s.asks = s.asks.filter(d => d >= today - 3);
+  }
   if (s.seen === today) return;
   s.seen = today;
   s.undo = [];
@@ -50,13 +70,7 @@ const settle = (s, now) => { // once a day: learn the start, then let the goal g
     if (s.hits / s.gaps >= 0.6) s.gap += five(s.gap * 0.05);
     s.since = today; s.hits = 0; s.gaps = 0;
   }
-  // Gold for the days that are over. A day with no orb is asked about first: clean, or not logged?
-  if (!learned || s.paid === null) s.paid = today - 1;
-  for (let d = Math.max(s.paid + 1, today - 14); d < today; d++) {
-    const n = tapsOf(s, d).length;
-    if (n) earn(s, Math.max(0, Math.round(s.start) - n) * SAVED);
-    else s.asks = [...s.asks, d];
-  }
+  if (s.from !== null) payDays(s, Math.max((s.paid ?? today - 1) + 1, today - 14), today - 1);
   s.paid = today - 1;
   s.asks = s.asks.filter(d => d >= today - 3);
   s.missed = s.missed.filter(d => d >= today - 14);
@@ -66,8 +80,8 @@ const settle = (s, now) => { // once a day: learn the start, then let the goal g
 widget = {
   // log: day -> minutes of each orb. from: first full day. start: orbs a day at the start. gap: the goal, in minutes
   initialState: { log: {}, last: null, from: null, start: null, gap: five(AWAKE / PER_DAY), since: 0, hits: 0, gaps: 0, undo: [], seen: null,
-    // jar: gold in it. earned: all gold ever. paid: last day paid out. asks: days with no orb, not answered. missed: days not logged. takes: what left the jar. short: an amount it could not give
-    jar: 0, earned: 0, paid: null, asks: [], missed: [], takes: [], short: 0 },
+    // jar: gold in it. earned: all gold ever. paid: last day paid out. asks: days with no orb, not answered. missed: days not logged. takes: what left the jar. short: an amount it could not give. back: the first days are paid
+    jar: 0, earned: 0, paid: null, asks: [], missed: [], takes: [], short: 0, back: false },
   leftOut: { small: ["take", "notClean"], tall: ["notClean"] },
   refreshMinutes: 60,
   load(ctx) { ctx.state.short = 0; settle(ctx.state, ctx.now); },
@@ -108,7 +122,7 @@ widget = {
       remember(s, { take: n });
     },
     clean(ctx, a) {
-      const s = ctx.state, gold = Math.round(s.start ?? PER_DAY) * SAVED;
+      const s = ctx.state, gold = baseOf(s, a.day) * SAVED;
       settle(s, ctx.now);
       if (!s.asks.includes(a.day)) return;
       s.asks = s.asks.filter(d => d !== a.day);
@@ -165,6 +179,7 @@ widget = {
     const soft = (text, m = M, more) => say(text, 13, FontWeight.Normal, K.soft, m, more), firm = (text, m = M) => say(text, 13, FontWeight.SemiBold, K.ink, m);
     const today2 = begun ? n + " today" : PER_DAY + " a day", usualWords = begun ? "usually " + usual + " by now" : "at the start";
     // The jar: gold, a pile that grows with it, and the way to take some out.
+    const tonight = Math.max(0, baseOf(s, today) - n) * SAVED;
     const amount = v => formatOf2(ctx.locale, v), coin = Icon("token", M.size(20), { tint: K.accent });
     const quiet = (text, onClick, says) => OutlinedButton(M.height(32).semantics({ contentDescription: says }), { onClick, shape: CircleShape, border: BorderStroke(1, K.line), colors: ButtonDefaults.outlinedButtonColors({ contentColor: K.ink }), contentPadding: PaddingValues({ horizontal: 12 }) }, say(text, 13, FontWeight.SemiBold, K.ink));
     const narrow = room < 130 * F, tight = H < 340 * F; // a slim or a low cell
@@ -178,7 +193,7 @@ widget = {
     const jarRow = ask !== null
       ? Row(M.fillMaxWidth().heightIn({ min: 40 }), gapped(8), say(askWords, 13, FontWeight.SemiBold, K.ink, M.weight(1), { maxLines: 2 }), yes(32), ctx.size === "tall" ? null : quiet("No", action("notClean", { day: ask }), "No, not logged"))
       : ctx.size === "tall" ? Row(M.fillMaxWidth().heightIn({ min: 40 }), gapped(4), narrow ? null : coin, say(s.short ? (narrow ? amount(s.short) + "?" : "Need " + amount(s.short)) : amount(s.jar), s.short ? 13 : 15, FontWeight.Bold, K.ink, M.weight(1)), takeOut)
-      : Row(M.fillMaxWidth().heightIn({ min: 40 }), gapped(12), large && room >= 290 * F ? pile : coin, Column(M.weight(1), { verticalArrangement: Arrangement.spacedBy(4) }, say(amount(s.jar) + " gold", 15, FontWeight.Bold, K.ink), large || s.short ? soft(s.short ? "Need " + amount(s.short) : amount(s.earned) + " earned") : null), takeOut);
+      : Row(M.fillMaxWidth().heightIn({ min: large && !tight ? 58 * F : 40 }), gapped(12), large && room >= 290 * F ? pile : coin, Column(M.weight(1), { verticalArrangement: Arrangement.spacedBy(4) }, say(amount(s.jar) + " gold", 15, FontWeight.Bold, K.ink), s.short ? soft("Need " + amount(s.short)) : [begun && (large || H >= 200 * F) ? soft("+" + amount(tonight) + " tonight") : null, large && !tight ? soft(amount(s.earned) + " earned") : null]), takeOut);
     const root = child => MaterialTheme({ colorScheme: { primary: K.accent, onPrimary: K.onAccent } }, Surface({ color: K.ground, contentColor: K.ink }, child));
     const head = (space, most) => Column({ verticalArrangement: Arrangement.spacedBy(4) }, title, heroOf(space, most));
 
@@ -201,7 +216,7 @@ widget = {
 
     // Tall and large: the last 7 days against the start, or the plan while there is no full day.
     const base = Math.round(s.start ?? PER_DAY), days = daysFrom(today - 6, 7), history = begun && Object.keys(s.log).some(d => +d < today && tapsOf(s, d).length);
-    const high = tight ? 40 : large ? 48 : 44, left = H - 2 * E - 114 - (large ? 16 : 35) * F - 24 - high - 52 - (H >= 480 ? 100 : 0); // room for the week or the plan
+    const high = tight ? 40 : large ? 48 : 44, left = H - 2 * E - 114 - (large ? 16 : 35) * F - 24 - high - (large ? 66 : 52) - (H >= 480 ? 100 : 0); // room for the week or the plan
     const line = (a, b) => large ? Row(M.fillMaxWidth(), gapped(8), firm(a, M.weight(1)), soft(b)) : Column(M.fillMaxWidth(), { verticalArrangement: Arrangement.spacedBy(4) }, firm(a), soft(b));
     const steps = [["First 3 days", "Learn your gap"], ["Reach goal", "+" + WAITED + " gold"], ["Orb saved", "+" + SAVED + " gold"], ["In the end", "Zero orbs"]].slice(0, Math.max(0, Math.floor(left / ((large ? 28 : 52) * F))));
     const plan = Column(M.weight(1).fillMaxWidth(), { verticalArrangement: Arrangement.SpaceEvenly }, steps.map(([a, b]) => line(a, b)));
